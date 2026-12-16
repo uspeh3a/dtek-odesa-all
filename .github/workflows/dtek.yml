@@ -1,0 +1,51 @@
+name: dtek
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Только проверить данные, без отправки"
+        type: boolean
+        default: true
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Kyiv
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.CHAT_ID }}
+      DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache state
+        uses: actions/cache@v4
+        with:
+          path: last_slots.json
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-dtek-v1
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium
+
+      - name: Install Python packages
+        run: pip install "dtek-blackout-client==0.1.12" pillow requests
+
+      - name: Install Playwright and deps
+        run: playwright install --with-deps chromium
+
+      - name: Run script
+        run: python dtek_all.py

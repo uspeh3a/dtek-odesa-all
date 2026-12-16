@@ -292,35 +292,37 @@ def runs(states, target):
 
 
 def make_caption(d, today, snaps, changed, was_published):
+    """Подпись в HTML (названия очередей жирным). Лимит Telegram — 1024 символа
+    видимого текста."""
     head = f"График отключений {day_name(d, today)} {d:%d.%m}, Одесса"
     if was_published and len(changed) < len(snaps):
         names = ", ".join(label(g) for g in sorted(changed, key=group_key))
         head += f"\nИзменились очереди: {names}"
 
-    full, compact = [], []
+    items = []                       # (название, строка с интервалами)
     for g in sorted(snaps, key=group_key):
         st = half_states(snaps[g])
-        off, maybe = runs(st, "off"), runs(st, "maybe")
-        lines = [label(g)] + ["🕯 " + x for x in off] + ["❓ возможно " + x for x in maybe]
-        if len(lines) == 1:
-            lines.append("отключений нет")
-        full.append("\n".join(lines))
-        parts = off + ["возможно " + x for x in maybe]
-        compact.append(f"{label(g)}: " + (", ".join(parts) if parts else "отключений нет"))
+        parts = (["🕯 " + x for x in runs(st, "off")]
+                 + ["❓ возможно " + x for x in runs(st, "maybe")])
+        items.append((f"Группа {label(g)}", "  ".join(parts) if parts else "отключений нет"))
 
-    # лимит подписи к фото в Telegram — 1024 символа
-    text = head + "\n\n" + "\n".join(full)
-    if len(text) > 1000:
-        text = head + "\n\n" + "\n".join(compact)
-    if len(text) > 1000:
-        text = head + "\n\nВремя отключений по очередям на картинке"
-    return text
+    def build(block_sep):
+        html = head + "\n\n" + block_sep.join(f"<b>{t}</b>\n{body}" for t, body in items)
+        plain = head + "\n\n" + block_sep.join(f"{t}\n{body}" for t, body in items)
+        return html, plain
+
+    html, plain = build("\n\n")
+    if len(plain) > 1000:
+        html, plain = build("\n")
+    if len(plain) > 1000:
+        html = head + "\n\nВремя отключений по очередям на картинке"
+    return html
 
 
 def send(buf, caption):
     for entry in CHAT_IDS:
         chat_id, _, thread = entry.partition(":")
-        data = {"chat_id": chat_id, "caption": caption}
+        data = {"chat_id": chat_id, "caption": caption, "parse_mode": "HTML"}
         if thread:
             data["message_thread_id"] = thread
         r = requests.post(

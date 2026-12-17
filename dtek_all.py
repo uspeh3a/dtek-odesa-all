@@ -311,9 +311,7 @@ def make_caption(d, today, snaps, changed, was_published):
         plain = head + "\n\n" + block_sep.join(f"{t}\n{body}" for t, body in items)
         return html, plain
 
-    html, plain = build("\n\n")
-    if len(plain) > 1000:
-        html, plain = build("\n")
+    html, plain = build("\n")
     if len(plain) > 1000:
         html = head + "\n\nВремя отключений по очередям на картинке"
     return html
